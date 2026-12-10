@@ -17,12 +17,13 @@ Une documentation complète, prête à imprimer, se trouve dans [`Documentation_
 | Fichier | Rôle |
 |---|---|
 | `install_veyon_eleves.bat` | Installe Veyon **sans** la console Master et copie la **clé publique**. Nomme le poste dans Veyon. |
-| `install_veyon_profs.bat` | Installe Veyon **avec** la console Master et copie la **clé privée**. |
+| `maj_cles_eleves.bat` | Poste élève **déjà installé** : met à jour uniquement la clé publique (supprime les anciennes, redémarre le service). Sans réinstallation. |
+| `install_veyon_profs.bat` | Installe Veyon **avec** la console Master. **À la première installation, crée la paire de clés** et la range sur la clé USB ; ensuite, réutilise ces mêmes clés sur chaque poste prof. |
 | `importer_postes_veyon.bat` | À lancer sur le poste prof : importe d'un coup dans Veyon tous les `postes*.csv` du dossier et de ses sous-dossiers. |
 | `veyon-setup.exe` | Programme d'installation de Veyon (64 bits). |
 | `config/config.json` | Configuration appliquée à l'installation : authentification par clés. |
-| `config/cles_eleves/` | Clé **publique**, pour les postes élèves. |
-| `config/cles_profs/` | Clé publique et clé **privée**, pour les postes profs. La clé privée **n'est pas dans ce dépôt** (voir plus bas). |
+| `config/cles_eleves/` | Clé **publique**, pour les postes élèves. Remplie automatiquement par `install_veyon_profs.bat`. |
+| `config/cles_profs/` | Clé publique et clé **privée**, pour les postes profs. Remplie automatiquement par `install_veyon_profs.bat`. **Les clés ne sont pas dans ce dépôt.** |
 
 Fichiers créés pendant l'utilisation, eux aussi absents du dépôt : `postes.csv` (la liste des postes) et `logs\NOM-DU-PC.log` (un journal par poste).
 
@@ -39,64 +40,64 @@ Veyon utilise une **paire de clés** :
 
 ### Règles de sécurité
 
-1. **Créez votre propre paire de clés.** Les clés du kit d'origine sont celles de son auteur, et toutes les personnes qui ont téléchargé le kit ont la même. Ne les utilisez pas en production.
-2. **Ne publiez jamais la clé privée.** Elle est exclue de ce dépôt par `.gitignore` (`config/cles_profs/keys/private/`). Ne la mettez ni sur GitHub, ni dans un ENT, ni dans un mail.
+1. **Utilisez votre propre paire de clés.** Elle est créée automatiquement à la première installation d'un poste prof. Les clés du kit d'origine de Julien Delmas sont celles de son auteur, et toutes les personnes qui ont téléchargé le kit ont la même : ne les utilisez pas.
+2. **Ne publiez jamais la clé privée.** Les dossiers de clés sont exclus de ce dépôt par `.gitignore`. Ne la mettez ni sur GitHub, ni dans un ENT, ni dans un mail.
 3. **Rangez la clé USB d'installation** des postes profs dans un endroit sûr, ou utilisez une clé USB réservée aux postes profs.
 4. **Ne lancez jamais `install_veyon_profs.bat` sur un poste élève.**
 5. **En cas de fuite** (clé USB perdue, clé privée publiée) : créez une nouvelle paire de clés et réinstallez tous les postes. L'ancienne clé ne fonctionnera plus dès que les postes élèves auront la nouvelle clé publique.
 
-### Créer sa paire de clés (à faire une seule fois)
+### Comment les clés sont gérées
 
-Sur un PC où Veyon est installé, lancez une invite de commandes **en tant qu'administrateur**.
+**Première installation de l'établissement.** Sur le premier poste prof, double-cliquez sur `install_veyon_profs.bat`. Comme la clé USB ne contient encore aucune clé privée, le script :
 
-1. Créez la paire de clés sous le nom `profs`. Ce nom doit rester exactement `profs`, car c'est le nom des dossiers utilisés par les scripts :
+1. installe Veyon avec la console Master ;
+2. crée la paire de clés `profs` (`veyon-cli authkeys create profs`) ;
+3. copie la clé publique dans `config\cles_eleves` et `config\cles_profs`, et la clé privée dans `config\cles_profs`, **sur la clé USB** ;
+4. retire de la clé USB les anciennes clés publiques (kit d'origine, ancienne paire), pour qu'elles ne soient pas installées sur les élèves.
 
-   ```bat
-   "C:\Program Files\Veyon\veyon-cli.exe" authkeys create profs
-   ```
+**Postes profs suivants (autres salles).** Avec la même clé USB, le script détecte la clé privée et la copie sur le poste : tous les postes profs ont les mêmes clés. Rien d'autre à faire.
 
-   On peut aussi passer par **Veyon Configurator** → *Authentification par clé* → *Créer une paire de clés*.
+**Postes élèves.** `install_veyon_eleves.bat` installe la clé publique de la clé USB. Lancez-le toujours **après** le premier poste prof.
 
-2. Les deux clés sont créées dans :
-   - `C:\ProgramData\Veyon\keys\private\profs\key` (clé privée)
-   - `C:\ProgramData\Veyon\keys\public\profs\key` (clé publique)
+À savoir :
 
-3. Copiez-les dans le dossier des scripts :
-
-   | Copier… | …vers |
-   |---|---|
-   | `C:\ProgramData\Veyon\keys\private\profs\key` | `config\cles_profs\keys\private\profs\key` |
-   | `C:\ProgramData\Veyon\keys\public\profs\key` | `config\cles_profs\keys\public\profs\key` |
-   | `C:\ProgramData\Veyon\keys\public\profs\key` | `config\cles_eleves\keys\public\profs\key` |
-
-4. Si vous utilisez ce dépôt Git, commitez **uniquement** les deux clés publiques. Le `.gitignore` empêche la clé privée d'y entrer par erreur.
-
-> Si vous récupérez ce dépôt depuis GitHub, le dossier `config\cles_profs\keys\private\` n'existe pas. Créez votre paire de clés comme indiqué ci-dessus **avant** d'installer les postes. Sans la clé privée, le poste prof s'installe, mais Veyon Master ne pourra pas se connecter aux postes élèves.
+- La clé USB contient la clé privée dès la première installation : rangez-la en lieu sûr. Pour installer les élèves, vous pouvez utiliser une copie de la clé USB **sans** le dossier `config\cles_profs\keys\private`.
+- Si la clé USB contient des clés publiques mais pas la clé privée, le script prof demande confirmation avant de créer une **nouvelle** paire (les postes élèves déjà installés devront alors être mis à jour avec `maj_cles_eleves.bat`).
+- Si une paire `profs` existe déjà sur le poste prof, elle est réutilisée et copiée sur la clé USB.
+- Le nom de la paire est toujours `profs`. Sauvegardez la clé USB : sans la clé privée, il faudra créer une nouvelle paire et mettre à jour tous les postes élèves.
+- Création manuelle possible (rarement utile) : `"C:\Program Files\Veyon\veyon-cli.exe" authkeys create profs`, puis copier les fichiers `key` dans les trois dossiers ci-dessus.
 
 ---
 
 ## Utilisation
 
-Lancez chaque script par **clic droit → *Exécuter en tant qu'administrateur***, depuis le dossier qui contient les scripts (une clé USB, par exemple).
+Lancez chaque script par un **double-clic**, depuis le dossier qui contient les scripts (une clé USB, par exemple). Windows demande alors les droits administrateur : acceptez.
 
 ### 1. Postes élèves : `install_veyon_eleves.bat`
 
 1. Lancez le script en administrateur.
-2. **Au premier poste seulement**, le script demande la salle (par exemple `S12`). Les caractères autorisés sont les lettres sans accent, les chiffres, l'espace, le point, `-` et `_`.
-3. Le poste reçoit automatiquement un nom dans Veyon : `S12-PC01`, puis `S12-PC02` au poste suivant, et ainsi de suite. **Le nom Windows de l'ordinateur ne change pas.**
+2. Le script demande la salle du poste (par exemple `S12`). Les caractères autorisés sont les lettres sans accent, les chiffres, l'espace, le point, `-` et `_`.
+   - **Premier poste** : vous tapez le nom de la salle.
+   - **Postes suivants** : le script liste les salles déjà présentes dans `postes.csv`. **Entrée** garde la salle précédente ; sinon tapez une autre salle, existante ou nouvelle.
+3. Le poste reçoit automatiquement un nom dans Veyon : `S12-PC01`, puis `S12-PC02` au poste suivant, et ainsi de suite. **Chaque salle a sa propre numérotation.** Le nom Windows de l'ordinateur ne change pas.
 4. Un écran **vert** confirme que tout s'est bien passé. Un écran **rouge** indique l'étape qui a échoué et l'emplacement du journal.
 
 Fonctionnement de la numérotation :
 
-- Le script reprend la salle de la dernière ligne de `postes.csv` et prend le numéro suivant le plus grand déjà utilisé.
-- Si vous réinstallez un poste déjà présent dans le CSV, il garde son nom.
-- **Pour changer de salle**, utilisez un dossier séparé avec son propre `postes.csv`, ou renommez `postes.csv` (par exemple `postes_S12.csv`) avant de passer à la salle suivante. Le script d'import retrouvera tous ces fichiers.
+- Dans la salle choisie, le script prend le numéro suivant le plus grand déjà utilisé.
+- Si vous réinstallez un poste déjà présent dans le CSV, il garde son nom et sa salle. Pour le changer de salle, supprimez sa ligne dans `postes.csv` puis relancez le script.
+- **Plusieurs salles, une seule clé USB** : un seul `postes.csv` peut contenir toutes les salles. Il n'y a rien à renommer en passant d'une salle à l'autre.
+- **Une clé USB (ou un dossier) par salle** fonctionne aussi : le script d'import retrouve tous les fichiers `postes*.csv`. Évitez toutefois deux clés pour la même salle, sinon les numéros se chevaucheront (`S12-PC01` en double) ; l'import vous avertit dans ce cas.
+
+#### Mettre à jour les clés d'un poste élève déjà installé : `maj_cles_eleves.bat`
+
+Si la paire de clés change (nouvelle clé, fuite, clé du kit remplacée), il n'est pas nécessaire de réinstaller les postes élèves : lancez `maj_cles_eleves.bat` en administrateur sur chacun. Le script copie la clé publique de `config\cles_eleves`, **supprime les anciennes clés publiques** (elles donneraient encore accès à qui détient l'ancienne clé privée), redémarre le service et vérifie le résultat. Le nom du poste et `postes.csv` ne sont pas modifiés.
 
 ### 2. Postes profs : `install_veyon_profs.bat`
 
-1. Vérifiez que la clé privée est bien dans `config\cles_profs\keys\private\profs\key`.
-2. Lancez le script en administrateur.
-3. Écran vert : Veyon Master est installé.
+1. **Double-cliquez** sur le script et acceptez la fenêtre Windows qui demande les droits administrateur (le script la demande tout seul).
+2. Première installation : les clés sont créées et copiées sur la clé USB (voir plus haut). Postes suivants : les clés de la clé USB sont utilisées.
+3. Écran vert : Veyon Master est installé. Faites ensuite le test final : Veyon Configurator → *Authentification* → **Tester**.
 
 ### 3. Liste des postes sur le poste prof : `importer_postes_veyon.bat`
 
@@ -107,9 +108,9 @@ Fonctionnement de la numérotation :
    - **`A` – Ajouter / mettre à jour** : seules les salles présentes dans les CSV sont remplacées. Les autres salles déjà dans Veyon sont conservées. C'est le choix habituel.
    - **`R` – Remplacer tout** : la liste actuelle de Veyon est entièrement effacée, puis remplacée par les CSV.
    - **`Q` – Quitter** sans rien changer.
-5. Ouvrez **Veyon Master** et cochez la salle : les postes apparaissent avec leur nom (`S12-PC01`…).
+5. Ouvrez **Veyon Master** et cochez la salle : les postes apparaissent avec leur nom (`S12-PC01`…). Chaque salle est un emplacement distinct dans la liste de gauche.
 
-Exemple d'organisation de la clé USB, avec une salle par dossier :
+Exemple d'organisation avec une salle par dossier (la solution « un seul `postes.csv` pour toutes les salles » fonctionne aussi) :
 
 ```
 CLE_USB\
