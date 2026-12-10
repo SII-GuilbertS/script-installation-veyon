@@ -17,6 +17,7 @@ Une documentation complète, prête à imprimer, se trouve dans [`Documentation_
 | Fichier | Rôle |
 |---|---|
 | `install_veyon_eleves.bat` | Installe Veyon **sans** la console Master et copie la **clé publique**. Nomme le poste dans Veyon. |
+| `maj_cles_eleves.bat` | Poste élève **déjà installé** : met à jour uniquement la clé publique (supprime les anciennes, redémarre le service). Sans réinstallation. |
 | `install_veyon_profs.bat` | Installe Veyon **avec** la console Master et copie la **clé privée**. |
 | `importer_postes_veyon.bat` | À lancer sur le poste prof : importe d'un coup dans Veyon tous les `postes*.csv` du dossier et de ses sous-dossiers. |
 | `veyon-setup.exe` | Programme d'installation de Veyon (64 bits). |
@@ -94,6 +95,10 @@ Fonctionnement de la numérotation :
 - Si vous réinstallez un poste déjà présent dans le CSV, il garde son nom et sa salle. Pour le changer de salle, supprimez sa ligne dans `postes.csv` puis relancez le script.
 - **Plusieurs salles, une seule clé USB** : un seul `postes.csv` peut contenir toutes les salles. Il n'y a rien à renommer en passant d'une salle à l'autre.
 - **Une clé USB (ou un dossier) par salle** fonctionne aussi : le script d'import retrouve tous les fichiers `postes*.csv`. Évitez toutefois deux clés pour la même salle, sinon les numéros se chevaucheront (`S12-PC01` en double) ; l'import vous avertit dans ce cas.
+
+#### Mettre à jour les clés d'un poste élève déjà installé : `maj_cles_eleves.bat`
+
+Si la paire de clés change (nouvelle clé, fuite, clé du kit remplacée), il n'est pas nécessaire de réinstaller les postes élèves : lancez `maj_cles_eleves.bat` en administrateur sur chacun. Le script copie la clé publique de `config\cles_eleves`, **supprime les anciennes clés publiques** (elles donneraient encore accès à qui détient l'ancienne clé privée), redémarre le service et vérifie le résultat. Le nom du poste et `postes.csv` ne sont pas modifiés.
 
 ### 2. Postes profs : `install_veyon_profs.bat`
 
