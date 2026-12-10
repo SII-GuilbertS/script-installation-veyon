@@ -143,19 +143,36 @@ rem Les postes sont enregistres dans postes.csv, a cote de ce script.
 rem Ce fichier sera ensuite importe sur le poste prof avec importer_postes_veyon.bat
 rem Format d'une ligne : nom Windows;salle;nom affiche
 set "SALLE="
+set "SALLE_PC="
+set "DERNIERE="
 set "NOM_AFFICHE="
+set "LISTE=|"
 set "MAX=0"
 
-rem Lecture du CSV existant : salle de la derniere ligne, et ce poste y est-il deja ?
+rem Lecture du CSV existant : salles deja connues, derniere salle utilisee,
+rem et ce poste y est-il deja ? (un meme postes.csv peut contenir plusieurs salles)
 if exist postes.csv (
     for /f "usebackq tokens=1-3 delims=;" %%a in ("postes.csv") do (
-        set "SALLE=%%b"
-        if /i "%%a"=="%ComputerName%" set "NOM_AFFICHE=%%c"
+        set "DERNIERE=%%b"
+        if "!LISTE:|%%b|=!"=="!LISTE!" set "LISTE=!LISTE!%%b|"
+        if /i "%%a"=="%ComputerName%" (
+            set "NOM_AFFICHE=%%c"
+            set "SALLE_PC=%%b"
+        )
     )
 )
 
-rem Premier lancement : on demande la salle
-if not defined SALLE (
+if defined NOM_AFFICHE (
+    set "SALLE=!SALLE_PC!"
+) else if defined DERNIERE (
+    rem Des salles existent deja : on propose de rester dans la derniere ou d'en choisir une autre
+    set "AFF=!LISTE:~1,-1!"
+    set "AFF=!AFF:|= / !"
+    echo Salles deja enregistrees dans postes.csv : !AFF!
+    echo Entree = rester dans la salle !DERNIERE!. Sinon tapez une autre salle, nouvelle ou existante.
+    echo Caracteres autorises : lettres sans accent, chiffres, espace, point, - et _
+    call :demander SALLE "Salle de ce poste" "!DERNIERE!"
+) else (
     echo Premier poste : indiquez la salle.
     echo Caracteres autorises : lettres sans accent, chiffres, espace, point, - et _
     call :demander SALLE "Salle, ex : S12"
@@ -163,7 +180,8 @@ if not defined SALLE (
 
 if defined NOM_AFFICHE (
     rem Reinstallation : le poste garde son nom, rien n'est ajoute au CSV
-    echo Ce poste est deja enregistre : il garde son nom.
+    echo Ce poste est deja enregistre dans la salle !SALLE! : il garde son nom.
+    echo Pour le deplacer dans une autre salle, supprimez sa ligne dans postes.csv puis relancez.
     >>"%LOG%" echo Reinstallation, nom conserve : !NOM_AFFICHE!
 ) else (
     rem Plus grand numero deja utilise dans cette salle
@@ -199,7 +217,9 @@ rem  %1 = variable a remplir, %2 = question
 rem ==========================================================
 :demander
 set "SAISIE="
-set /p "SAISIE=%~2 : "
+set "DEF=%~3"
+if defined DEF (set /p "SAISIE=%~2 [!DEF!] : ") else (set /p "SAISIE=%~2 : ")
+if not defined SAISIE set "SAISIE=!DEF!"
 if not defined SAISIE goto :demander
 >"%TEMP%\veyon_saisie.txt" echo(!SAISIE!
 findstr /r /x /c:"[ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 ._-]*" "%TEMP%\veyon_saisie.txt" >nul

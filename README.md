@@ -82,15 +82,18 @@ Lancez chaque script par **clic droit → *Exécuter en tant qu'administrateur**
 ### 1. Postes élèves : `install_veyon_eleves.bat`
 
 1. Lancez le script en administrateur.
-2. **Au premier poste seulement**, le script demande la salle (par exemple `S12`). Les caractères autorisés sont les lettres sans accent, les chiffres, l'espace, le point, `-` et `_`.
-3. Le poste reçoit automatiquement un nom dans Veyon : `S12-PC01`, puis `S12-PC02` au poste suivant, et ainsi de suite. **Le nom Windows de l'ordinateur ne change pas.**
+2. Le script demande la salle du poste (par exemple `S12`). Les caractères autorisés sont les lettres sans accent, les chiffres, l'espace, le point, `-` et `_`.
+   - **Premier poste** : vous tapez le nom de la salle.
+   - **Postes suivants** : le script liste les salles déjà présentes dans `postes.csv`. **Entrée** garde la salle précédente ; sinon tapez une autre salle, existante ou nouvelle.
+3. Le poste reçoit automatiquement un nom dans Veyon : `S12-PC01`, puis `S12-PC02` au poste suivant, et ainsi de suite. **Chaque salle a sa propre numérotation.** Le nom Windows de l'ordinateur ne change pas.
 4. Un écran **vert** confirme que tout s'est bien passé. Un écran **rouge** indique l'étape qui a échoué et l'emplacement du journal.
 
 Fonctionnement de la numérotation :
 
-- Le script reprend la salle de la dernière ligne de `postes.csv` et prend le numéro suivant le plus grand déjà utilisé.
-- Si vous réinstallez un poste déjà présent dans le CSV, il garde son nom.
-- **Pour changer de salle**, utilisez un dossier séparé avec son propre `postes.csv`, ou renommez `postes.csv` (par exemple `postes_S12.csv`) avant de passer à la salle suivante. Le script d'import retrouvera tous ces fichiers.
+- Dans la salle choisie, le script prend le numéro suivant le plus grand déjà utilisé.
+- Si vous réinstallez un poste déjà présent dans le CSV, il garde son nom et sa salle. Pour le changer de salle, supprimez sa ligne dans `postes.csv` puis relancez le script.
+- **Plusieurs salles, une seule clé USB** : un seul `postes.csv` peut contenir toutes les salles. Il n'y a rien à renommer en passant d'une salle à l'autre.
+- **Une clé USB (ou un dossier) par salle** fonctionne aussi : le script d'import retrouve tous les fichiers `postes*.csv`. Évitez toutefois deux clés pour la même salle, sinon les numéros se chevaucheront (`S12-PC01` en double) ; l'import vous avertit dans ce cas.
 
 ### 2. Postes profs : `install_veyon_profs.bat`
 
@@ -107,9 +110,9 @@ Fonctionnement de la numérotation :
    - **`A` – Ajouter / mettre à jour** : seules les salles présentes dans les CSV sont remplacées. Les autres salles déjà dans Veyon sont conservées. C'est le choix habituel.
    - **`R` – Remplacer tout** : la liste actuelle de Veyon est entièrement effacée, puis remplacée par les CSV.
    - **`Q` – Quitter** sans rien changer.
-5. Ouvrez **Veyon Master** et cochez la salle : les postes apparaissent avec leur nom (`S12-PC01`…).
+5. Ouvrez **Veyon Master** et cochez la salle : les postes apparaissent avec leur nom (`S12-PC01`…). Chaque salle est un emplacement distinct dans la liste de gauche.
 
-Exemple d'organisation de la clé USB, avec une salle par dossier :
+Exemple d'organisation avec une salle par dossier (la solution « un seul `postes.csv` pour toutes les salles » fonctionne aussi) :
 
 ```
 CLE_USB\
