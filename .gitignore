@@ -1,5 +1,7 @@
-# Cle privee Veyon : donne le controle de tous les postes eleves, ne jamais publier
-config/cles_profs/keys/private/
+# Cles Veyon creees par install_veyon_profs.bat, propres a chaque etablissement.
+# La cle privee donne le controle de tous les postes eleves : ne jamais publier.
+config/cles_profs/keys/
+config/cles_eleves/keys/
 
 # Fichiers generes a l'installation
 logs/

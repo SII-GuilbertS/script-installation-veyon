@@ -12,13 +12,26 @@ cd /d "%~dp0"
 rem --- Verification des droits administrateur ---
 net session >nul 2>&1
 if errorlevel 1 (
-    color 4F
-    echo.
-    echo  Ce script doit etre lance EN TANT QU'ADMINISTRATEUR.
-    echo  Clic droit sur le fichier, puis "Executer en tant qu'administrateur".
-    echo.
-    pause
-    exit /b 1
+    if /i "%~1"=="/admin" (
+        color 4F
+        echo.
+        echo  Les droits administrateur ont ete refuses : impossible de continuer.
+        echo  Relancez le script et acceptez la fenetre Windows.
+        echo.
+        pause
+        exit /b 1
+    )
+    echo Demande des droits administrateur : validez la fenetre Windows...
+    powershell -NoProfile -ExecutionPolicy Bypass -Command "Start-Process -FilePath '%~f0' -ArgumentList '/admin' -Verb RunAs"
+    if errorlevel 1 (
+        color 4F
+        echo.
+        echo  Impossible d'obtenir les droits administrateur.
+        echo  Clic droit sur le fichier, puis "Executer en tant qu'administrateur".
+        echo.
+        pause
+    )
+    exit /b 0
 )
 
 rem --- Journal : un fichier par poste dans le dossier logs ---
