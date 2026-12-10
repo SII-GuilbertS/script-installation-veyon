@@ -21,6 +21,60 @@ set "LOG=%~dp0logs\%ComputerName%.log"
 >>"%LOG%" echo.
 >>"%LOG%" echo ===== Installation eleve - %DATE% %TIME% - %ComputerName% =====
 
+rem ==========================================================
+rem  CONTROLES AVANT INSTALLATION
+rem ==========================================================
+set "DETAIL="
+set "ETAPE=Controle des fichiers de la cle USB"
+echo %ETAPE%...
+if not exist veyon-setup.exe (
+    set "DETAIL=veyon-setup.exe est absent du dossier des scripts."
+    goto :echec
+)
+if not exist config\config.json (
+    set "DETAIL=config\config.json est absent."
+    goto :echec
+)
+if not exist config\cles_eleves\keys\public (
+    set "DETAIL=Dossier absent : config\cles_eleves\keys\public"
+    goto :echec
+)
+rem Securite : aucune cle privee ne doit etre dans le dossier eleves
+if exist config\cles_eleves\keys\private (
+    set "DETAIL=Un dossier PRIVE est present dans config\cles_eleves. Supprimez config\cles_eleves\keys\private"
+    goto :echec
+)
+findstr /s /m /c:"PRIVATE KEY" "config\cles_eleves\*" >nul 2>&1
+if not errorlevel 1 (
+    set "DETAIL=Une CLE PRIVEE se trouve dans config\cles_eleves. Retirez-la : seule la cle publique va sur les postes eleves."
+    goto :echec
+)
+rem Au moins une cle publique valide, au bon emplacement : keys\public\NOM\key
+set "NB_CLES=0"
+set "CLE_NOM="
+for /d %%k in ("config\cles_eleves\keys\public\*") do (
+    if exist "%%k\key" (
+        call :verif_publique "%%k\key"
+        if errorlevel 1 goto :echec
+        set /a NB_CLES+=1
+        set "CLE_NOM=%%~nxk"
+    )
+)
+if %NB_CLES%==0 (
+    set "DETAIL=Cle publique absente. Attendu : config\cles_eleves\keys\public\NOM\key  (fichier nomme key, sans extension)"
+    goto :echec
+)
+
+set "ETAPE=Controle de ce poste"
+rem Securite : un poste eleve ne doit jamais contenir de cle privee
+for /d %%k in ("%ProgramData%\Veyon\keys\private\*") do (
+    if exist "%%k\key" (
+        set "DETAIL=Une CLE PRIVEE est deja presente sur ce poste eleve : %%k   Supprimez-la, puis relancez."
+        goto :echec
+    )
+)
+>>"%LOG%" echo Controles OK - cle publique : !CLE_NOM!
+
 set "ETAPE=Copie de la configuration"
 echo %ETAPE%...
 xcopy config\config.json "%ProgramData%\Veyon\" /R /H /Y >>"%LOG%" 2>&1
@@ -30,17 +84,51 @@ set "ETAPE=Installation de Veyon"
 echo %ETAPE%, patientez...
 start "" /wait veyon-setup.exe /S /NoMaster /ApplyConfig="%ProgramData%\Veyon\config.json"
 if errorlevel 1 goto :echec
+if not exist "%ProgramFiles%\Veyon\veyon-cli.exe" (
+    set "DETAIL=Veyon n'est pas installe : %ProgramFiles%\Veyon\veyon-cli.exe est introuvable."
+    goto :echec
+)
 
 set "ETAPE=Copie des cles"
 echo %ETAPE%...
 xcopy config\cles_eleves "%ProgramData%\Veyon\" /S /E /R /H /Y >>"%LOG%" 2>&1
 if errorlevel 1 goto :echec
 
+set "ETAPE=Verification des cles installees"
+echo %ETAPE%...
+for /d %%k in ("config\cles_eleves\keys\public\*") do (
+    if exist "%%k\key" (
+        if not exist "%ProgramData%\Veyon\keys\public\%%~nxk\key" (
+            set "DETAIL=Cle non copiee : %ProgramData%\Veyon\keys\public\%%~nxk\key"
+            goto :echec
+        )
+        fc /b "%%k\key" "%ProgramData%\Veyon\keys\public\%%~nxk\key" >nul 2>&1
+        if errorlevel 1 (
+            set "DETAIL=La cle installee est differente de celle de la cle USB : %%~nxk"
+            goto :echec
+        )
+    )
+)
+
 set "ETAPE=Redemarrage du service Veyon"
 echo %ETAPE%...
 net stop VeyonService >>"%LOG%" 2>&1
 net start VeyonService >>"%LOG%" 2>&1
 if errorlevel 1 goto :echec
+
+set "ETAPE=Verification du service Veyon"
+echo %ETAPE%...
+timeout /t 3 /nobreak >nul 2>&1
+net start | find /i "Veyon" >nul
+if errorlevel 1 (
+    set "DETAIL=Le service VeyonService ne tourne pas."
+    goto :echec
+)
+netstat -an | find ":11100" >nul
+if errorlevel 1 (
+    set "DETAIL=Veyon n'ecoute pas sur le port 11100 : pare-feu ou service en echec."
+    goto :echec
+)
 
 >>"%LOG%" echo Installation OK
 echo.
@@ -98,6 +186,7 @@ color 2F
 echo.
 echo ############################################
 echo  INSTALLATION TERMINEE
+echo  Cle publique installee : !CLE_NOM!
 echo  %ComputerName% sera affiche "!NOM_AFFICHE!" dans "!SALLE!"
 echo ############################################
 pause
@@ -145,12 +234,37 @@ if !N! gtr !MAX! set "MAX=!N!"
 exit /b 0
 
 
+rem ==========================================================
+rem  Verifie qu'un fichier est bien une cle PUBLIQUE Veyon
+rem  %1 = fichier. En cas de probleme : DETAIL rempli, errorlevel 1
+rem ==========================================================
+:verif_publique
+set "DETAIL="
+if %~z1 EQU 0 (
+    set "DETAIL=Fichier de cle vide : %~1"
+    exit /b 1
+)
+findstr /c:"PRIVATE KEY" "%~1" >nul
+if not errorlevel 1 (
+    set "DETAIL=CLE PRIVEE trouvee a la place d'une cle publique : %~1"
+    exit /b 1
+)
+findstr /c:"BEGIN PUBLIC KEY" "%~1" >nul
+if errorlevel 1 (
+    set "DETAIL=Ce fichier n'est pas une cle publique Veyon : %~1"
+    exit /b 1
+)
+exit /b 0
+
+
 :echec
 color 4F
 >>"%LOG%" echo ECHEC : %ETAPE%
+if defined DETAIL >>"%LOG%" echo !DETAIL!
 echo.
 echo ############################################
 echo  ECHEC : %ETAPE%
+if defined DETAIL echo  !DETAIL!
 echo  Details dans le journal :
 echo  %LOG%
 echo ############################################
